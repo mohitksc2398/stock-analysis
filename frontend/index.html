@@ -1,0 +1,730 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Stock Analysis | NSE Market Intelligence</title>
+
+<style>
+:root {
+    --background: #0b1120;
+    --panel: #111c30;
+    --card: #192840;
+    --border: #293a52;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --green: #34d399;
+    --red: #fb7185;
+    --blue: #3b82f6;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+}
+
+header {
+    background: var(--panel);
+    padding: 22px 5%;
+    border-bottom: 1px solid var(--border);
+}
+
+header h1 {
+    margin: 0;
+    font-size: 26px;
+}
+
+header p {
+    color: var(--muted);
+    margin-bottom: 0;
+}
+
+main {
+    max-width: 1450px;
+    margin: auto;
+    padding: 28px 5%;
+}
+
+.section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 22px;
+}
+
+.section h2 {
+    margin-top: 0;
+    font-size: 19px;
+}
+
+.section-subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: -8px;
+    margin-bottom: 18px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+}
+
+.card {
+    background: var(--card);
+    padding: 17px;
+    border-radius: 9px;
+    min-width: 0;
+}
+
+.card h3 {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: normal;
+    margin: 0 0 12px;
+}
+
+.price {
+    font-size: 25px;
+    font-weight: bold;
+    margin: 8px 0;
+}
+
+.positive {
+    color: var(--green);
+}
+
+.negative {
+    color: var(--red);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.small {
+    font-size: 12px;
+}
+
+input, button {
+    padding: 12px;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+input {
+    background: var(--card);
+    color: white;
+    border: 1px solid var(--border);
+    width: 280px;
+}
+
+button {
+    background: var(--blue);
+    color: white;
+    border: none;
+    cursor: pointer;
+    margin-left: 6px;
+}
+
+button:hover {
+    background: #2563eb;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.search-row input {
+    margin: 0;
+}
+
+.search-row button {
+    margin: 0;
+}
+
+.stock-header {
+    margin-bottom: 18px;
+}
+
+.stock-header h2 {
+    margin-bottom: 8px;
+}
+
+.stock-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.metric {
+    background: var(--card);
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.metric span {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 9px;
+}
+
+.metric strong {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    min-width: 500px;
+}
+
+th, td {
+    padding: 14px 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: normal;
+}
+
+td {
+    font-size: 14px;
+}
+
+.message {
+    color: var(--muted);
+    padding: 12px 0;
+    font-size: 14px;
+}
+
+.status {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 17px;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+@media(max-width: 600px) {
+    main {
+        padding: 18px 4%;
+    }
+
+    .section {
+        padding: 16px;
+    }
+
+    .search-row input,
+    .search-row button {
+        width: 100%;
+    }
+
+    .price {
+        font-size: 22px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Stock Analysis</h1>
+    <p>NSE Market Intelligence Dashboard</p>
+</header>
+
+<main>
+
+    <!-- MARKET OVERVIEW -->
+    <section class="section">
+        <h2>Market Overview</h2>
+        <p class="section-subtitle">
+            Major NSE indices and their latest available values
+        </p>
+
+        <div id="market-status" class="status">
+            Connecting to NSE...
+        </div>
+
+        <div class="grid" id="indices">
+            <div class="message">Loading indices...</div>
+        </div>
+    </section>
+
+
+    <!-- STOCK SEARCH -->
+    <section class="section">
+        <h2>Stock Search</h2>
+        <p class="section-subtitle">
+            Search for an individual NSE-listed stock
+        </p>
+
+        <div class="search-row">
+            <input
+                id="symbol"
+                type="text"
+                placeholder="Enter NSE symbol e.g. RELIANCE"
+            >
+            <button id="search-button" onclick="searchStock()">
+                Search Stock
+            </button>
+        </div>
+
+        <div id="stock-result" style="margin-top:22px"></div>
+    </section>
+
+
+    <!-- TOP GAINERS -->
+    <section class="section">
+        <h2>Top Gainers</h2>
+        <p class="section-subtitle">
+            Market movers returned by the NSE data service
+        </p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Stock</th>
+                        <th>Price</th>
+                        <th>Change</th>
+                        <th>Change %</th>
+                    </tr>
+                </thead>
+
+                <tbody id="gainers">
+                    <tr>
+                        <td colspan="4">Loading gainers...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+
+    <!-- MARKET BREADTH -->
+    <section class="section">
+        <h2>Market Breadth</h2>
+        <p class="section-subtitle">
+            Advances, declines and unchanged stocks
+        </p>
+
+        <div id="breadth-status" class="status">
+            Loading market breadth...
+        </div>
+
+        <div class="grid" id="breadth">
+            <div class="message">Loading market breadth...</div>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    Stock Analysis | NSE data integration | Educational and informational use
+</footer>
+
+
+<script>
+
+// ------------------------------------
+// COMMON HELPERS
+// ------------------------------------
+
+async function api(url) {
+    const response = await fetch(url);
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            data.detail || data.message || `HTTP ${response.status}`
+        );
+    }
+
+    return data;
+}
+
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+
+function formatNumber(value) {
+    if (value === null || value === undefined || value === "") {
+        return "—";
+    }
+
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) {
+        return escapeHTML(value);
+    }
+
+    return number.toLocaleString("en-IN", {
+        maximumFractionDigits: 2
+    });
+}
+
+
+function flattenIndices(data) {
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    if (data && typeof data === "object") {
+        return Object.values(data).flatMap(value =>
+            flattenIndices(value)
+        );
+    }
+
+    return [];
+}
+
+
+// ------------------------------------
+// MARKET INDICES
+// ------------------------------------
+
+async function loadIndices() {
+    const container = document.getElementById("indices");
+    const status = document.getElementById("market-status");
+
+    try {
+        const data = await api("/api/market/indices");
+
+        const indices = flattenIndices(data);
+
+        const preferred = [
+            "NIFTY 50",
+            "NIFTY BANK",
+            "NIFTY IT",
+            "NIFTY NEXT 50",
+            "NIFTY MIDCAP 100",
+            "NIFTY FINANCIAL SERVICES"
+        ];
+
+        const selected = preferred
+            .map(name =>
+                indices.find(item => item.indexName === name)
+            )
+            .filter(Boolean);
+
+        const display = selected.length
+            ? selected
+            : indices.slice(0, 6);
+
+        if (!display.length) {
+            container.innerHTML =
+                '<div class="message">No index data available.</div>';
+            return;
+        }
+
+        container.innerHTML = display.map(item => {
+            const positive = Number(item.change) >= 0;
+
+            return `
+                <div class="card">
+                    <h3>${escapeHTML(item.indexName)}</h3>
+
+                    <div class="price">
+                        ${formatNumber(item.last)}
+                    </div>
+
+                    <p class="${positive ? "positive" : "negative"}">
+                        ${formatNumber(item.change)}
+                        (${formatNumber(item.percChange)}%)
+                    </p>
+
+                    <div class="muted small">
+                        ${escapeHTML(item.timeVal || "")}
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        status.textContent =
+            `${indices.length} indices received from NSE. ` +
+            `Latest timestamp: ${display[0].timeVal || "Unavailable"}`;
+
+    } catch (error) {
+        status.textContent = "Unable to load indices: " + error.message;
+        container.innerHTML =
+            '<div class="message">NSE index data unavailable.</div>';
+    }
+}
+
+
+// ------------------------------------
+// INDIVIDUAL STOCK SEARCH
+// ------------------------------------
+
+async function searchStock() {
+    const input = document.getElementById("symbol");
+    const output = document.getElementById("stock-result");
+    const button = document.getElementById("search-button");
+
+    const symbol = input.value.trim().toUpperCase();
+
+    if (!symbol) {
+        output.textContent = "Please enter an NSE stock symbol.";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Searching...";
+    output.textContent = "Fetching stock quote from NSE...";
+
+    try {
+        const data = await api(
+            `/api/stocks/${encodeURIComponent(symbol)}`
+        );
+
+        const stock = data.stock || data;
+
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        const change = Number(stock.change);
+        const positive = change >= 0;
+
+        const metrics = [
+            ["Open Price", stock.openPrice],
+            ["Previous Close", stock.preClosePrice],
+            ["Day High", stock.highPrice],
+            ["Day Low", stock.lowPrice],
+            ["Volume", stock.volume],
+            ["Value", stock.value],
+            ["52-Week High", stock.fiftyTwoWeekHigh],
+            ["52-Week Low", stock.fiftyTwoWeekLow],
+            ["30-Day Change %", stock.perChange30d]
+        ];
+
+        output.innerHTML = `
+            <div class="card">
+
+                <div class="stock-header">
+                    <h2>${escapeHTML(stock.symbol || symbol)}</h2>
+
+                    <div class="muted small">
+                        NSE Series: ${escapeHTML(stock.series || "—")}
+                    </div>
+
+                    <div class="price">
+                        ₹${formatNumber(stock.lastTradedPrice)}
+                    </div>
+
+                    <strong class="${positive ? "positive" : "negative"}">
+                        ${formatNumber(stock.change)}
+                        (${formatNumber(stock.perChange)}%)
+                    </strong>
+                </div>
+
+                <div class="stock-details">
+                    ${metrics.map(([label, value]) => `
+                        <div class="metric">
+                            <span>${escapeHTML(label)}</span>
+                            <strong>${formatNumber(value)}</strong>
+                        </div>
+                    `).join("")}
+                </div>
+
+                <p class="muted small" style="margin-bottom:0;margin-top:20px">
+                    Last updated:
+                    ${escapeHTML(stock.latestTimestamp || data.updatedAt || "Unavailable")}
+                </p>
+
+            </div>
+        `;
+
+    } catch (error) {
+        output.innerHTML = `
+            <div class="message">
+                Stock lookup failed: ${escapeHTML(error.message)}
+            </div>
+        `;
+    } finally {
+        button.disabled = false;
+        button.textContent = "Search Stock";
+    }
+}
+
+
+// Search when Enter is pressed
+document.getElementById("symbol").addEventListener(
+    "keydown",
+    event => {
+        if (event.key === "Enter") {
+            searchStock();
+        }
+    }
+);
+
+
+// ------------------------------------
+// TOP GAINERS
+// ------------------------------------
+
+async function loadGainers() {
+    const tbody = document.getElementById("gainers");
+
+    try {
+        const data = await api("/api/market/gainers?limit=10");
+
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        const stocks = flattenIndices(data);
+
+        if (!stocks.length) {
+            throw new Error("No usable stock data returned.");
+        }
+
+        tbody.innerHTML = stocks.map(stock => `
+            <tr>
+                <td>
+                    ${escapeHTML(
+                        stock.symbol ||
+                        stock.symbolName ||
+                        stock.name ||
+                        "—"
+                    )}
+                </td>
+
+                <td>
+                    ${formatNumber(
+                        stock.ltp ??
+                        stock.lastPrice ??
+                        stock.lastTradedPrice
+                    )}
+                </td>
+
+                <td>${formatNumber(stock.change)}</td>
+
+                <td class="${
+                    Number(stock.percChange ?? stock.pChange) >= 0
+                    ? "positive"
+                    : "negative"
+                }">
+                    ${formatNumber(
+                        stock.percChange ?? stock.pChange
+                    )}%
+                </td>
+            </tr>
+        `).join("");
+
+    } catch (error) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4">
+                    Gainers are temporarily unavailable from the NSE service.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+// ------------------------------------
+// MARKET BREADTH
+// ------------------------------------
+
+async function loadBreadth() {
+    const container = document.getElementById("breadth");
+    const status = document.getElementById("breadth-status");
+
+    try {
+        const data = await api("/api/market/breadth");
+
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        const metrics = [
+            ["Total Stocks", data.total_stocks],
+            ["Advances", data.advances],
+            ["Declines", data.declines],
+            ["Unchanged", data.unchanged],
+            ["Advance / Decline Ratio", data.ad_ratio],
+            ["Total Volume", data.total_volume]
+        ];
+
+        container.innerHTML = metrics.map(([label, value]) => `
+            <div class="card">
+                <h3>${escapeHTML(label)}</h3>
+                <div class="price">${formatNumber(value)}</div>
+            </div>
+        `).join("");
+
+        status.textContent =
+            `Market breadth date: ${data.date || "Unavailable"}`;
+
+    } catch (error) {
+        status.textContent =
+            "Market breadth temporarily unavailable.";
+
+        container.innerHTML =
+            `<div class="message">${escapeHTML(error.message)}</div>`;
+    }
+}
+
+
+// ------------------------------------
+// INITIAL DASHBOARD LOAD
+// ------------------------------------
+
+async function loadDashboard() {
+    await Promise.all([
+        loadIndices(),
+        loadGainers(),
+        loadBreadth()
+    ]);
+}
+
+loadDashboard();
+
+</script>
+
+</body>
+</html>
