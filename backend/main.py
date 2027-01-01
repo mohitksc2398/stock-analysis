@@ -1,10 +1,13 @@
 import logging
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend import nse_client
+from backend.market_repository import get_stock_history
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -16,11 +19,20 @@ app = FastAPI(
 )
 
 FRONTEND_FILE = Path(__file__).parent.parent / "frontend" / "index.html"
+REACT_DIST_DIR = Path(__file__).parent.parent / "frontend" / "react" / "dist"
+
+if REACT_DIST_DIR.is_dir():
+    app.mount(
+        "/assets",
+        StaticFiles(directory=REACT_DIST_DIR / "assets"),
+        name="react-assets",
+    )
 
 
 @app.get("/")
 def home():
-    return FileResponse(FRONTEND_FILE)
+    react_index = REACT_DIST_DIR / "index.html"
+    return FileResponse(react_index if react_index.is_file() else FRONTEND_FILE)
 
 
 # NSE MCP TOOL GATEWAY
@@ -86,6 +98,34 @@ async def stock_quote(symbol: str):
     except Exception:
         logger.exception("NSE stock quote retrieval failed: %s", symbol)
         raise HTTPException(status_code=502, detail="NSE stock quote unavailable")
+
+
+@app.get("/api/stocks/{symbol}/history")
+def stock_history(
+    symbol: str,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+):
+    try:
+        history = get_stock_history(symbol, limit)
+    except Exception:
+        logger.exception("Historical stock lookup failed: %s", symbol)
+        raise HTTPException(
+            status_code=500,
+            detail="Historical stock data unavailable",
+        )
+
+    if history is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"NSE symbol {symbol.strip().upper()} was not found",
+        )
+    if not history["observations"]:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No historical observations found for {symbol.strip().upper()}",
+        )
+
+    return history
 
 
 @app.get("/api/market/breadth")

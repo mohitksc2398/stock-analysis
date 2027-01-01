@@ -6,6 +6,93 @@ from zoneinfo import ZoneInfo
 from backend.database import get_connection
 
 
+def get_stock_history(symbol: str, limit: int = 100) -> dict | None:
+    """Return stored quote history for an NSE symbol, or None if unknown."""
+    normalized_symbol = symbol.strip().upper()
+
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, company_name
+                FROM instruments
+                WHERE exchange = 'NSE' AND symbol = %s
+                ORDER BY id
+                LIMIT 1;
+                """,
+                (normalized_symbol,),
+            )
+            instrument = cursor.fetchone()
+            if instrument is None:
+                return None
+
+            instrument_id, company_name = instrument
+            cursor.execute(
+                """
+                SELECT
+                    market_timestamp,
+                    retrieved_at,
+                    open_price,
+                    high_price,
+                    low_price,
+                    previous_close,
+                    last_traded_price,
+                    change_value,
+                    change_percent,
+                    volume,
+                    traded_value,
+                    source
+                FROM stock_quotes
+                WHERE instrument_id = %s
+                ORDER BY market_timestamp ASC NULLS LAST,
+                         retrieved_at ASC,
+                         id ASC
+                LIMIT %s;
+                """,
+                (instrument_id, limit),
+            )
+            rows = cursor.fetchall()
+
+    field_names = (
+        "market_timestamp",
+        "retrieved_at",
+        "open_price",
+        "high_price",
+        "low_price",
+        "previous_close",
+        "last_traded_price",
+        "change_value",
+        "change_percent",
+        "volume",
+        "traded_value",
+        "source",
+    )
+    observations = [dict(zip(field_names, row)) for row in rows]
+    market_timestamps = [
+        row["market_timestamp"]
+        for row in observations
+        if row["market_timestamp"] is not None
+    ]
+
+    return {
+        "summary": {
+            "symbol": normalized_symbol,
+            "company_name": company_name,
+            "observation_count": len(observations),
+            "earliest_market_timestamp": (
+                min(market_timestamps) if market_timestamps else None
+            ),
+            "latest_market_timestamp": (
+                max(market_timestamps) if market_timestamps else None
+            ),
+            "latest_stored_price": (
+                observations[-1]["last_traded_price"] if observations else None
+            ),
+        },
+        "observations": observations,
+    }
+
+
 def register_instrument(
     symbol: str,
     company_name: str | None = None,
