@@ -1,4 +1,4 @@
-
+import hashlib
 import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,7 +12,6 @@ def register_instrument(
     series: str = "EQ",
 ) -> int:
     """Register an NSE instrument or return its existing ID."""
-
     with get_connection() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -33,25 +32,41 @@ def register_instrument(
                 """,
                 (symbol.upper(), company_name, series),
             )
-
             return cursor.fetchone()[0]
 
 
-def save_stock_quote(symbol: str, quote: dict) -> int:
-    """Save one new NSE stock quote snapshot."""
+def save_stock_quote(symbol: str, quote: dict) -> int | None:
+    """Save a quote; return None when this source observation already exists.
 
+    Existing historical rows are not modified. New rows are deduplicated
+    only when NSE supplies a source timestamp.
+    """
     if not isinstance(quote, dict) or "error" in quote:
         raise ValueError(f"Invalid NSE quote response: {quote}")
 
     stock = quote.get("stock", quote)
-
     if not isinstance(stock, dict):
         raise ValueError("NSE response does not contain stock data")
 
+    symbol = symbol.strip().upper()
     instrument_id = register_instrument(
         symbol=symbol,
         series=stock.get("series") or "EQ",
     )
+    market_timestamp = _parse_timestamp(
+        stock.get("latestTimestamp") or quote.get("updatedAt")
+    )
+
+    observation_key = None
+    if market_timestamp is not None:
+        key_material = "|".join((
+            symbol,
+            market_timestamp.isoformat(),
+            "NSE_MCP",
+        ))
+        observation_key = hashlib.sha256(
+            key_material.encode("utf-8")
+        ).hexdigest()
 
     raw_payload = json.dumps(quote, default=str)
 
@@ -75,13 +90,17 @@ def save_stock_quote(symbol: str, quote: dict) -> int:
                     change_30d_percent,
                     market_timestamp,
                     source,
-                    raw_payload
+                    raw_payload,
+                    source_observation_key
                 )
                 VALUES (
                     %s, %s, %s, %s, %s, %s,
                     %s, %s, %s, %s, %s, %s,
-                    %s, %s, 'NSE_MCP', %s::jsonb
+                    %s, %s, 'NSE_MCP', %s::jsonb, %s
                 )
+                ON CONFLICT (source, source_observation_key)
+                    WHERE source_observation_key IS NOT NULL
+                DO NOTHING
                 RETURNING id;
                 """,
                 (
@@ -98,22 +117,17 @@ def save_stock_quote(symbol: str, quote: dict) -> int:
                     stock.get("fiftyTwoWeekHigh"),
                     stock.get("fiftyTwoWeekLow"),
                     stock.get("perChange30d"),
-                    _parse_timestamp(
-                        stock.get("latestTimestamp")
-                        or quote.get("updatedAt")
-                    ),
+                    market_timestamp,
                     raw_payload,
+                    observation_key,
                 ),
             )
+            inserted = cursor.fetchone()
+            return inserted[0] if inserted else None
 
-            return cursor.fetchone()[0]
 
-
-def start_ingestion_run(
-    tool_name: str,
-) -> int:
+def start_ingestion_run(tool_name: str) -> int:
     """Create a RUNNING ingestion record."""
-
     with get_connection() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -126,7 +140,6 @@ def start_ingestion_run(
                 """,
                 (tool_name,),
             )
-
             return cursor.fetchone()[0]
 
 
@@ -138,7 +151,6 @@ def finish_ingestion_run(
     error_message: str | None = None,
 ) -> None:
     """Record the final outcome of an ingestion run."""
-
     with get_connection() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -164,21 +176,16 @@ def finish_ingestion_run(
 
 def _parse_timestamp(value: str | None):
     """Convert NSE timestamps into timezone-aware datetimes."""
-
     if not value:
         return None
-
     try:
         timestamp = datetime.fromisoformat(
             value.replace("Z", "+00:00")
         )
-
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(
                 tzinfo=ZoneInfo("Asia/Kolkata")
             )
-
         return timestamp
-
-    except ValueError:
+    except (TypeError, ValueError):
         return None
